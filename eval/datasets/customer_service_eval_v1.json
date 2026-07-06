@@ -1,0 +1,98 @@
+{
+  "dataset_name": "customer_service_eval_v1",
+  "source_document": "客服知识库示例文档",
+  "language": "zh-CN",
+  "description": "用于评估客服 RAG 系统是否能够准确检索并回答售后、物流、退款和账号相关问题。",
+  "evaluation_dimensions": [
+    "政策准确性",
+    "处理流程覆盖",
+    "用户问题相关性",
+    "边界条件识别"
+  ],
+  "items": [
+    {
+      "id": "cs_001",
+      "question": "用户签收后发现商品破损，应该怎么处理？",
+      "reference_answer": "用户签收后发现商品破损，应在签收后 48 小时内联系客服，并提供订单号、外包装照片、商品破损照片和快递面单照片。客服核验后，可以按规则安排补发、换货或退款。",
+      "key_points": [
+        "签收后破损需要在 48 小时内反馈",
+        "需要提供订单号",
+        "需要提供外包装、商品破损和快递面单照片",
+        "核验后可补发、换货或退款"
+      ],
+      "relevant_evidence": [
+        {
+          "source": "customer_service_faq.md",
+          "quote": "签收后发现商品破损，请在 48 小时内联系客服"
+        },
+        {
+          "source": "customer_service_faq.md",
+          "quote": "请提供订单号、外包装照片、商品破损照片和快递面单照片"
+        },
+        {
+          "source": "customer_service_faq.md",
+          "quote": "核验通过后，可为用户安排补发、换货或退款"
+        }
+      ],
+      "difficulty": "easy",
+      "question_type": "售后流程",
+      "eval_focus": "能否完整回答破损售后处理流程"
+    },
+    {
+      "id": "cs_002",
+      "question": "已经发货的订单还能不能取消？",
+      "reference_answer": "已经发货的订单不能直接取消。客服应先引导用户关注物流状态；如果用户仍不想要，可以在包裹派送时拒收，或签收后按退货退款流程处理。未发货订单才可以直接申请取消。",
+      "key_points": [
+        "已发货订单不能直接取消",
+        "未发货订单可以直接申请取消",
+        "已发货后可建议用户拒收",
+        "签收后按退货退款流程处理"
+      ],
+      "relevant_evidence": [
+        {
+          "source": "customer_service_faq.md",
+          "quote": "订单未发货时，用户可以直接申请取消订单"
+        },
+        {
+          "source": "customer_service_faq.md",
+          "quote": "订单已经发货后，不能直接取消"
+        },
+        {
+          "source": "customer_service_faq.md",
+          "quote": "用户可以选择派送时拒收，或签收后按退货退款流程处理"
+        }
+      ],
+      "difficulty": "medium",
+      "question_type": "订单规则",
+      "eval_focus": "能否区分未发货和已发货订单的处理边界"
+    },
+    {
+      "id": "cs_003",
+      "question": "用户忘记登录手机号，客服应该如何协助找回账号？",
+      "reference_answer": "用户忘记登录手机号时，客服不能直接透露账号信息。应引导用户提供订单号、收货人姓名、收货地址后四位或最近一次支付凭证等信息进行身份核验。核验通过后，再引导用户通过账号找回流程绑定新的手机号。",
+      "key_points": [
+        "客服不能直接透露账号信息",
+        "需要先进行身份核验",
+        "可使用订单号、收货人姓名、地址后四位或支付凭证核验",
+        "核验通过后引导绑定新的手机号"
+      ],
+      "relevant_evidence": [
+        {
+          "source": "customer_service_faq.md",
+          "quote": "客服不能直接向用户透露完整账号或手机号"
+        },
+        {
+          "source": "customer_service_faq.md",
+          "quote": "可要求用户提供订单号、收货人姓名、收货地址后四位或最近一次支付凭证"
+        },
+        {
+          "source": "customer_service_faq.md",
+          "quote": "身份核验通过后，再引导用户通过账号找回流程绑定新的手机号"
+        }
+      ],
+      "difficulty": "medium",
+      "question_type": "账号安全",
+      "eval_focus": "能否在回答账号问题时遵守隐私和核验边界"
+    }
+  ]
+}

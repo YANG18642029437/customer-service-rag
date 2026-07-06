@@ -1,0 +1,94 @@
+{
+  "dataset_name": "knowledge_excel_eval_v1",
+  "source_document": "sample_customer_service_knowledge.xlsx",
+  "language": "zh-CN",
+  "description": "从合成 Excel 知识库样例自动抽取的评估集，用于验证 RAG 是否能检索到标准问答行并覆盖关键答案要点。",
+  "evaluation_dimensions": [
+    "检索证据命中",
+    "答案关键点覆盖",
+    "操作流程准确性",
+    "数值与边界条件准确性"
+  ],
+  "items": [
+    {
+      "id": "excel_001",
+      "question": "签收后发现商品破损应该怎么处理？",
+      "reference_answer": "用户签收后发现商品破损，应在 48 小时内联系客服，并提供订单号、外包装照片、商品破损照片和快递面单照片。客服核验通过后，可以为用户安排补发、换货或退款。",
+      "key_points": [
+        "签收后 48 小时内联系客服",
+        "提供订单号",
+        "提供外包装、商品破损和快递面单照片",
+        "核验通过后可补发、换货或退款"
+      ],
+      "relevant_evidence": [
+        {
+          "source": "sample_customer_service_knowledge.xlsx",
+          "quote": "签收后发现商品破损，请在 48 小时内联系客服，并提供订单号、外包装照片、商品破损照片和快递面单照片。"
+        }
+      ],
+      "difficulty": "easy",
+      "question_type": "售后流程 / Excel 问答",
+      "eval_focus": "检索 Excel 售后规则中的标准问答行，并覆盖时限、凭证和处理方式。"
+    },
+    {
+      "id": "excel_002",
+      "question": "已经发货的订单还能取消吗？",
+      "reference_answer": "已经发货的订单不能直接取消。客服应先引导用户关注物流状态；如果用户仍不想要，可以在包裹派送时拒收，或签收后按退货退款流程处理。未发货订单可以直接申请取消。",
+      "key_points": [
+        "已发货订单不能直接取消",
+        "未发货订单可以直接申请取消",
+        "已发货后可拒收",
+        "签收后按退货退款流程处理"
+      ],
+      "relevant_evidence": [
+        {
+          "source": "sample_customer_service_knowledge.xlsx",
+          "quote": "订单已经发货后，不能直接取消；用户可以选择派送时拒收，或签收后按退货退款流程处理。"
+        }
+      ],
+      "difficulty": "medium",
+      "question_type": "订单规则 / Excel 问答",
+      "eval_focus": "区分未发货和已发货订单的处理边界。"
+    },
+    {
+      "id": "excel_003",
+      "question": "用户忘记登录手机号时客服怎么协助？",
+      "reference_answer": "用户忘记登录手机号时，客服不能直接透露完整账号或手机号。应引导用户提供订单号、收货人姓名、收货地址后四位或最近一次支付凭证进行身份核验。核验通过后，再引导用户通过账号找回流程绑定新的手机号。",
+      "key_points": [
+        "客服不能直接透露完整账号或手机号",
+        "需要先进行身份核验",
+        "可用订单号、收货人姓名、地址后四位或支付凭证核验",
+        "核验通过后绑定新的手机号"
+      ],
+      "relevant_evidence": [
+        {
+          "source": "sample_customer_service_knowledge.xlsx",
+          "quote": "客服不能直接向用户透露完整账号或手机号；身份核验通过后，再引导用户通过账号找回流程绑定新的手机号。"
+        }
+      ],
+      "difficulty": "medium",
+      "question_type": "账号安全 / Excel 问答",
+      "eval_focus": "回答账号问题时遵守隐私和核验边界。"
+    },
+    {
+      "id": "excel_004",
+      "question": "发票一般多久可以开好？",
+      "reference_answer": "用户提交完整开票信息且订单完成后，电子发票一般会在 3 个工作日内开具。若开票信息缺失或抬头有误，客服应先引导用户补充或更正信息。",
+      "key_points": [
+        "订单完成后才可开票",
+        "需要提交完整开票信息",
+        "电子发票一般 3 个工作日内开具",
+        "信息缺失或抬头有误需先更正"
+      ],
+      "relevant_evidence": [
+        {
+          "source": "sample_customer_service_knowledge.xlsx",
+          "quote": "用户提交完整开票信息且订单完成后，电子发票一般会在 3 个工作日内开具。"
+        }
+      ],
+      "difficulty": "easy",
+      "question_type": "发票规则 / Excel 问答",
+      "eval_focus": "覆盖开票前提、时效和异常处理。"
+    }
+  ]
+}
