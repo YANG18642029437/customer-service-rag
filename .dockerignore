@@ -9,6 +9,7 @@
 __pycache__
 *.pyc
 data
+source
 eval/reports
 graphify-out
 node_modules

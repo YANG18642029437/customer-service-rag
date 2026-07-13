@@ -19,7 +19,7 @@
 
 ## 组件边界
 
-- 后端镜像：Python 3.12、项目依赖、`src/`、示例知识资料和评估样例；启动 `uvicorn src.api.app:app`。
+- 后端镜像：Python 3.12、项目依赖、`src/` 和评估样例；启动 `uvicorn src.api.app:app`。知识资料仅通过 `/app/source` PVC 注入，不进入镜像。
 - Web 镜像：Node 构建 React，Nginx 提供静态文件并把 `/api` 转发给后端 Service。
 - Kubernetes Namespace：`customer-service-rag`，隔离本项目资源。
 - Secret：从本机 `.env` 临时创建，清单中不保存明文。

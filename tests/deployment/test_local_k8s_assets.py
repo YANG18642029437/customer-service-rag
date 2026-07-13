@@ -18,6 +18,7 @@ def test_local_k8s_assets_define_complete_runtime() -> None:
     # 准备阶段：读取即将实现的容器和 Kubernetes 配置。
     backend = (ROOT / "Dockerfile.backend").read_text(encoding="utf-8")
     web = (ROOT / "Dockerfile.web").read_text(encoding="utf-8")
+    dockerignore = (ROOT / ".dockerignore").read_text(encoding="utf-8")
     nginx = (ROOT / "deploy/nginx.conf").read_text(encoding="utf-8")
     manifest = ROOT / "deploy/k8s/local.yaml"
     resources = list(
@@ -35,6 +36,11 @@ def test_local_k8s_assets_define_complete_runtime() -> None:
     assert "uvicorn" in backend
     assert "npm run build" in web
     assert "proxy_pass http://customer-service-rag-backend:8000" in nginx
+
+    # 私有知识资料只能从 PVC 注入，不能进入 Docker 构建上下文或镜像层。
+    assert "source" in dockerignore.splitlines()
+    assert "COPY source" not in backend
+    assert "mkdir -p /app/data /app/source" in backend
 
     # Chroma 数据必须落入 PVC，Pod 重启后不能丢失索引。
     assert (

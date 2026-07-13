@@ -56,7 +56,7 @@ Expected: FAIL because the deployment asset files do not exist.
 
 - [ ] **Step 3: Add the minimal Docker, Nginx, and Kubernetes assets**
 
-Backend image requirements: copy `pyproject.toml`, `uv.lock`, `src`, `source`, and `eval`; run `uv sync --frozen --no-dev`; start Uvicorn on `0.0.0.0:8000`.
+Backend image requirements: copy `pyproject.toml`, `uv.lock`, `src`, and `eval`; exclude `source` from the build context, create an empty `/app/source` mount point, run `uv sync --frozen --no-dev`, and start Uvicorn on `0.0.0.0:8000`.
 
 Web image requirements: build `web` with `npm ci && npm run build`; copy `dist` into Nginx; use `deploy/nginx.conf`.
 

@@ -16,10 +16,9 @@ COPY src ./src
 
 RUN uv sync --frozen --no-dev
 
-COPY source ./source
 COPY eval ./eval
 
-RUN mkdir -p /app/data \
+RUN mkdir -p /app/data /app/source \
     && useradd --create-home --uid 10001 appuser \
     && chown -R appuser:appuser /app
 
