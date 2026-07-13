@@ -1,0 +1,17 @@
+.git
+.gitignore
+.venv
+.env
+.env.*
+!.env.example
+.pytest_cache
+.ruff_cache
+__pycache__
+*.pyc
+data
+eval/reports
+graphify-out
+node_modules
+web/node_modules
+web/dist
+docs/superpowers

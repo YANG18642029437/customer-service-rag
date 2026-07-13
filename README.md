@@ -206,6 +206,81 @@ http://127.0.0.1:8000
 - Top-K 证据片段查看
 - BM25 / vector 来源、rank 和 rerank score 展示
 
+## 部署到本地 Kubernetes
+
+当前部署方式面向 Docker Desktop Kubernetes：后端以单副本运行，Chroma 数据和原始知识资料分别挂载到 PVC，Web 由 Nginx 提供并代理 `/api`。Langfuse 与 RAGAS 默认关闭。
+
+构建本地镜像：
+
+```bash
+docker build -f Dockerfile.backend -t customer-service-rag-backend:local .
+docker build -f Dockerfile.web -t customer-service-rag-web:local .
+```
+
+创建 Namespace 和 Secret。Secret 直接读取被 Git 忽略的 `.env`，不会把 API Key 写入清单：
+
+```bash
+kubectl create namespace customer-service-rag \
+  --dry-run=client -o yaml | kubectl apply -f -
+
+kubectl -n customer-service-rag create secret generic \
+  customer-service-rag-env \
+  --from-env-file=.env \
+  --dry-run=client -o yaml | kubectl apply -f -
+```
+
+部署并等待就绪：
+
+```bash
+kubectl apply -f deploy/k8s/local.yaml
+kubectl -n customer-service-rag rollout status \
+  deployment/customer-service-rag-backend --timeout=180s
+kubectl -n customer-service-rag rollout status \
+  deployment/customer-service-rag-web --timeout=180s
+```
+
+Docker Desktop 通过 `LoadBalancer` 把 Web Service 的固定端口 `30080` 发布到这台 Mac，不需要保持 `kubectl port-forward` 进程运行：
+
+```text
+http://localhost:30080
+```
+
+检查 Service 的外部地址：
+
+```bash
+kubectl -n customer-service-rag get service customer-service-rag-web
+```
+
+首次部署后构建知识库：
+
+```bash
+backend_pod=$(kubectl -n customer-service-rag get pod \
+  -l app=customer-service-rag-backend \
+  -o jsonpath='{.items[0].metadata.name}')
+
+kubectl -n customer-service-rag cp \
+  /path/to/local/source/. \
+  "$backend_pod":/app/source
+
+curl -X POST http://localhost:30080/api/knowledge-base/rebuild
+```
+
+`/app/source` 使用独立的 `customer-service-rag-source` PVC，原始资料不会进入镜像或 Git，Pod 重启后仍保留。当前支持 `.md`、`.docx` 和 `.xlsx`。
+
+检查状态和日志：
+
+```bash
+kubectl -n customer-service-rag get pods,pvc,services
+kubectl -n customer-service-rag logs \
+  deployment/customer-service-rag-backend --tail=200
+```
+
+如需完整移除本地部署：
+
+```bash
+kubectl delete namespace customer-service-rag
+```
+
 ## 运行评估
 
 项目内置一份客服场景评估样例：

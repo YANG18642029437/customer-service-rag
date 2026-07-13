@@ -1,0 +1,158 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: customer-service-rag
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: customer-service-rag-data
+  namespace: customer-service-rag
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: standard
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: customer-service-rag-source
+  namespace: customer-service-rag
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: standard
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: customer-service-rag-backend
+  namespace: customer-service-rag
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: customer-service-rag-backend
+  template:
+    metadata:
+      labels:
+        app: customer-service-rag-backend
+    spec:
+      containers:
+        - name: backend
+          image: customer-service-rag-backend:local
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8000
+          envFrom:
+            - secretRef:
+                name: customer-service-rag-env
+          volumeMounts:
+            - name: data
+              mountPath: /app/data
+            - name: source
+              mountPath: /app/source
+          startupProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            failureThreshold: 30
+            periodSeconds: 5
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: "2"
+              memory: 2Gi
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: customer-service-rag-data
+        - name: source
+          persistentVolumeClaim:
+            claimName: customer-service-rag-source
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: customer-service-rag-backend
+  namespace: customer-service-rag
+spec:
+  selector:
+    app: customer-service-rag-backend
+  ports:
+    - name: http
+      port: 8000
+      targetPort: http
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: customer-service-rag-web
+  namespace: customer-service-rag
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: customer-service-rag-web
+  template:
+    metadata:
+      labels:
+        app: customer-service-rag-web
+    spec:
+      containers:
+        - name: web
+          image: customer-service-rag-web:local
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 80
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 25m
+              memory: 32Mi
+            limits:
+              cpu: 250m
+              memory: 128Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: customer-service-rag-web
+  namespace: customer-service-rag
+spec:
+  type: LoadBalancer
+  selector:
+    app: customer-service-rag-web
+  ports:
+    - name: http
+      port: 30080
+      targetPort: http
