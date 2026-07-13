@@ -2,13 +2,16 @@ from __future__ import annotations
 
 import logging
 
+import anyio
 from langchain_core.messages import AIMessageChunk
 import pytest
+from starlette.concurrency import iterate_in_threadpool
 
 from src.domain.answer import RAGStreamDone, RAGStreamMetadata, RAGStreamToken
 from src.domain.answer import WorkflowTraceStep
 from src.domain.observability import LLMGenerationTrace, LLMTokenUsage
 from src.domain.retrieval import RetrievedChunk
+from src.logging_config import log_performance
 from src.services.question_answering_service import QuestionAnsweringService
 
 
@@ -31,6 +34,17 @@ class FakeStreamingGraph:
         assert stream_mode == ["updates", "messages"]
         assert version == "v1"
         yield from self._events
+
+
+class LoggingStreamingGraph(FakeStreamingGraph):
+    def stream(self, state, *, stream_mode, version):
+        for event in super().stream(
+            state,
+            stream_mode=stream_mode,
+            version=version,
+        ):
+            log_performance("test_workflow_step")
+            yield event
 
 
 class CapturingTrace:
@@ -291,6 +305,68 @@ def test_question_answering_service_streams_metadata_tokens_and_done_event():
         "retrieve",
         "generate",
     ]
+
+
+def test_stream_survives_starlette_threadpool_and_keeps_request_id(
+    caplog,
+) -> None:
+    graph = LoggingStreamingGraph(
+        [
+            (
+                "updates",
+                {
+                    "retrieve": {
+                        "chunks": (_chunk(),),
+                        "workflow_trace": (_trace()[1],),
+                    }
+                },
+            ),
+            (
+                "messages",
+                (
+                    AIMessageChunk(content="时间"),
+                    {"langgraph_node": "generate"},
+                ),
+            ),
+            (
+                "updates",
+                {"generate": {"answer": "时间"}},
+            ),
+        ]
+    )
+    clock_values = iter((10.0, 10.1, 10.15, 10.25))
+    service = QuestionAnsweringService(
+        workflow_factory=lambda **_kwargs: graph,
+        clock=lambda: next(clock_values),
+        request_id_factory=lambda: "req-threadpool",
+    )
+    caplog.set_level(logging.INFO, logger="rag.performance")
+
+    async def consume_stream():
+        return [
+            event
+            async for event in iterate_in_threadpool(
+                service.stream(
+                    question="时间管理是什么？",
+                    with_hybrid=True,
+                    with_reranker=True,
+                )
+            )
+        ]
+
+    events = anyio.run(consume_stream)
+
+    assert isinstance(events[-1], RAGStreamDone)
+    workflow_logs = [
+        record.message
+        for record in caplog.records
+        if "event=test_workflow_step" in record.message
+    ]
+    assert len(workflow_logs) == 3
+    assert all(
+        "request_id=req-threadpool" in message
+        for message in workflow_logs
+    )
 
 
 def test_question_answering_service_records_rag_trace_for_stream() -> None:
