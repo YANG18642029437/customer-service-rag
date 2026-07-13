@@ -161,173 +161,176 @@ class QuestionAnsweringService:
         user_id: str | None,
         session_id: str | None,
     ) -> Iterator[RAGStreamEvent]:
-        with rag_request_context(request_id):
-            trace_metadata = {
-                "request_id": request_id,
-                "with_hybrid": with_hybrid,
-                "with_reranker": with_reranker,
-                "streaming": True,
-            }
-            _add_identity_metadata(
-                trace_metadata,
-                user_id=user_id,
-                session_id=session_id,
-            )
-            trace = self._rag_tracer.start_query(
-                question=question,
-                user_id=user_id,
-                session_id=session_id,
-                metadata=trace_metadata,
-            )
-            started_at = self._clock()
-            retrieval_finished_at: float | None = None
-            first_token_at: float | None = None
-            chunks: tuple[RetrievedChunk, ...] = ()
-            documents: tuple[RetrievedDocument, ...] = ()
-            workflow_trace: tuple[WorkflowTraceStep, ...] = ()
-            generation_traces: tuple[LLMGenerationTrace, ...] = ()
-            retrieval_metadata_sent = False
-            answer_parts: list[str] = []
-            final_answer = ""
+        trace_metadata = {
+            "request_id": request_id,
+            "with_hybrid": with_hybrid,
+            "with_reranker": with_reranker,
+            "streaming": True,
+        }
+        _add_identity_metadata(
+            trace_metadata,
+            user_id=user_id,
+            session_id=session_id,
+        )
+        trace = self._rag_tracer.start_query(
+            question=question,
+            user_id=user_id,
+            session_id=session_id,
+            metadata=trace_metadata,
+        )
+        started_at = self._clock()
+        retrieval_finished_at: float | None = None
+        first_token_at: float | None = None
+        chunks: tuple[RetrievedChunk, ...] = ()
+        documents: tuple[RetrievedDocument, ...] = ()
+        workflow_trace: tuple[WorkflowTraceStep, ...] = ()
+        generation_traces: tuple[LLMGenerationTrace, ...] = ()
+        retrieval_metadata_sent = False
+        answer_parts: list[str] = []
+        final_answer = ""
 
-            log_performance(
-                "rag_stream_started",
-                request_id=request_id,
-                hybrid=with_hybrid,
-                reranker=with_reranker,
-            )
-            for mode, data in workflow.stream(
-                {"question": question},
-                stream_mode=["updates", "messages"],
-                version="v1",
-            ):
-                if mode == "updates":
-                    for node_update in data.values():
-                        if isinstance(node_update, dict):
-                            workflow_trace = (
-                                workflow_trace
-                                + _workflow_trace_tuple(
-                                    node_update.get("workflow_trace")
-                                )
+        log_performance(
+            "rag_stream_started",
+            request_id=request_id,
+            hybrid=with_hybrid,
+            reranker=with_reranker,
+        )
+        workflow_events = workflow.stream(
+            {"question": question},
+            stream_mode=["updates", "messages"],
+            version="v1",
+        )
+        for mode, data in _iterate_with_request_context(
+            workflow_events,
+            request_id=request_id,
+        ):
+            if mode == "updates":
+                for node_update in data.values():
+                    if isinstance(node_update, dict):
+                        workflow_trace = (
+                            workflow_trace
+                            + _workflow_trace_tuple(
+                                node_update.get("workflow_trace")
                             )
-                            generation_traces = (
-                                generation_traces
-                                + _generation_trace_tuple(
-                                    node_update.get("generation_traces")
-                                )
+                        )
+                        generation_traces = (
+                            generation_traces
+                            + _generation_trace_tuple(
+                                node_update.get("generation_traces")
                             )
+                        )
 
-                    retrieve_update = data.get("retrieve", {})
-                    if isinstance(retrieve_update, dict):
-                        raw_chunks = retrieve_update.get("chunks")
-                        if isinstance(raw_chunks, (tuple, list)):
-                            chunks = tuple(raw_chunks)
-                            documents = _to_retrieved_documents(chunks)
-                            retrieval_finished_at = self._clock()
-                            log_performance(
-                                "rag_retrieval_finished",
-                                request_id=request_id,
-                                retrieval_ms=(
-                                    retrieval_finished_at - started_at
-                                )
-                                * 1000,
-                                documents=len(documents),
+                retrieve_update = data.get("retrieve", {})
+                if isinstance(retrieve_update, dict):
+                    raw_chunks = retrieve_update.get("chunks")
+                    if isinstance(raw_chunks, (tuple, list)):
+                        chunks = tuple(raw_chunks)
+                        documents = _to_retrieved_documents(chunks)
+                        retrieval_finished_at = self._clock()
+                        log_performance(
+                            "rag_retrieval_finished",
+                            request_id=request_id,
+                            retrieval_ms=(
+                                retrieval_finished_at - started_at
                             )
-                            yield RAGStreamMetadata(
-                                documents=documents,
-                                with_hybrid=with_hybrid,
-                                with_reranker=with_reranker,
-                                workflow_trace=workflow_trace,
-                            )
-                            retrieval_metadata_sent = True
+                            * 1000,
+                            documents=len(documents),
+                        )
+                        yield RAGStreamMetadata(
+                            documents=documents,
+                            with_hybrid=with_hybrid,
+                            with_reranker=with_reranker,
+                            workflow_trace=workflow_trace,
+                        )
+                        retrieval_metadata_sent = True
 
-                    rerank_update = data.get("rerank", {})
-                    if isinstance(rerank_update, dict):
-                        raw_chunks = rerank_update.get("chunks")
-                        if isinstance(raw_chunks, (tuple, list)):
-                            chunks = tuple(raw_chunks)
-                            documents = _to_retrieved_documents(chunks)
-                            yield RAGStreamMetadata(
-                                documents=documents,
-                                with_hybrid=with_hybrid,
-                                with_reranker=with_reranker,
-                                workflow_trace=workflow_trace,
-                            )
-                            retrieval_metadata_sent = True
+                rerank_update = data.get("rerank", {})
+                if isinstance(rerank_update, dict):
+                    raw_chunks = rerank_update.get("chunks")
+                    if isinstance(raw_chunks, (tuple, list)):
+                        chunks = tuple(raw_chunks)
+                        documents = _to_retrieved_documents(chunks)
+                        yield RAGStreamMetadata(
+                            documents=documents,
+                            with_hybrid=with_hybrid,
+                            with_reranker=with_reranker,
+                            workflow_trace=workflow_trace,
+                        )
+                        retrieval_metadata_sent = True
 
-                    generate_update = data.get("generate", {})
-                    if isinstance(generate_update, dict):
-                        if not retrieval_metadata_sent and chunks:
-                            yield RAGStreamMetadata(
-                                documents=documents,
-                                with_hybrid=with_hybrid,
-                                with_reranker=with_reranker,
-                                workflow_trace=workflow_trace,
-                            )
-                            retrieval_metadata_sent = True
-                        answer = generate_update.get("answer")
-                        if isinstance(answer, str):
-                            final_answer = answer
-                    continue
+                generate_update = data.get("generate", {})
+                if isinstance(generate_update, dict):
+                    if not retrieval_metadata_sent and chunks:
+                        yield RAGStreamMetadata(
+                            documents=documents,
+                            with_hybrid=with_hybrid,
+                            with_reranker=with_reranker,
+                            workflow_trace=workflow_trace,
+                        )
+                        retrieval_metadata_sent = True
+                    answer = generate_update.get("answer")
+                    if isinstance(answer, str):
+                        final_answer = answer
+                continue
 
-                if mode != "messages":
-                    continue
-                message, metadata = data
-                if metadata.get("langgraph_node") != "generate":
-                    continue
-                content = _stream_message_content(message)
-                if not content:
-                    continue
-                answer_parts.append(content)
-                if first_token_at is None:
-                    first_token_at = self._clock()
-                    log_performance(
-                        "rag_first_token",
-                        request_id=request_id,
-                        ttft_ms=(first_token_at - started_at) * 1000,
-                        model_wait_ms=(
-                            (first_token_at - retrieval_finished_at) * 1000
-                            if retrieval_finished_at is not None
-                            else -1.0
-                        ),
-                    )
-                yield RAGStreamToken(content=content)
-
-            finished_at = self._clock()
-            latency_ms = round((finished_at - started_at) * 1000, 3)
-            log_performance(
-                "rag_stream_finished",
-                request_id=request_id,
-                generation_ms=(
-                    (finished_at - first_token_at) * 1000
-                    if first_token_at is not None
-                    else 0.0
-                ),
-                total_ms=latency_ms,
-                token_events=len(answer_parts),
-                answer_chars=len(final_answer or "".join(answer_parts)),
-            )
-            trace.finish(
-                answer=final_answer or "".join(answer_parts),
-                chunks=chunks,
-                latency_ms=latency_ms,
-                workflow_trace=workflow_trace,
-                generation_traces=generation_traces,
-                metadata=trace_metadata,
-            )
-            trace.flush()
-            yield RAGStreamDone(
-                result=RAGQueryResult(
-                    answer=final_answer or "".join(answer_parts),
-                    latency_ms=latency_ms,
-                    documents=documents,
-                    with_hybrid=with_hybrid,
-                    with_reranker=with_reranker,
-                    chunks=chunks,
-                    workflow_trace=workflow_trace,
-                    trace_id=trace.trace_id,
+            if mode != "messages":
+                continue
+            message, metadata = data
+            if metadata.get("langgraph_node") != "generate":
+                continue
+            content = _stream_message_content(message)
+            if not content:
+                continue
+            answer_parts.append(content)
+            if first_token_at is None:
+                first_token_at = self._clock()
+                log_performance(
+                    "rag_first_token",
+                    request_id=request_id,
+                    ttft_ms=(first_token_at - started_at) * 1000,
+                    model_wait_ms=(
+                        (first_token_at - retrieval_finished_at) * 1000
+                        if retrieval_finished_at is not None
+                        else -1.0
+                    ),
                 )
+            yield RAGStreamToken(content=content)
+
+        finished_at = self._clock()
+        latency_ms = round((finished_at - started_at) * 1000, 3)
+        log_performance(
+            "rag_stream_finished",
+            request_id=request_id,
+            generation_ms=(
+                (finished_at - first_token_at) * 1000
+                if first_token_at is not None
+                else 0.0
+            ),
+            total_ms=latency_ms,
+            token_events=len(answer_parts),
+            answer_chars=len(final_answer or "".join(answer_parts)),
+        )
+        trace.finish(
+            answer=final_answer or "".join(answer_parts),
+            chunks=chunks,
+            latency_ms=latency_ms,
+            workflow_trace=workflow_trace,
+            generation_traces=generation_traces,
+            metadata=trace_metadata,
+        )
+        trace.flush()
+        yield RAGStreamDone(
+            result=RAGQueryResult(
+                answer=final_answer or "".join(answer_parts),
+                latency_ms=latency_ms,
+                documents=documents,
+                with_hybrid=with_hybrid,
+                with_reranker=with_reranker,
+                chunks=chunks,
+                workflow_trace=workflow_trace,
+                trace_id=trace.trace_id,
             )
+        )
 
     def _workflow_for(
         self,
@@ -355,6 +358,21 @@ class QuestionAnsweringService:
                 reranker=with_reranker,
             )
         return workflow
+
+
+def _iterate_with_request_context(
+    events: Iterator[Any],
+    *,
+    request_id: str,
+) -> Iterator[Any]:
+    iterator = iter(events)
+    while True:
+        with rag_request_context(request_id):
+            try:
+                event = next(iterator)
+            except StopIteration:
+                return
+        yield event
 
 
 def _to_retrieved_documents(
