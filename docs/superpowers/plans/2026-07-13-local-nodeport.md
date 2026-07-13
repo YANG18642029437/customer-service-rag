@@ -180,11 +180,13 @@ git diff -- tests/deployment/test_local_k8s_assets.py deploy/k8s/local.yaml READ
 
 Expected: no whitespace errors and the behavior change is limited to the Web exposure contract and its documentation.
 
-- [ ] **Step 3: Commit only the NodePort implementation files**
+- [ ] **Step 3: Commit the coherent local Kubernetes deployment asset set**
 
 ```bash
-git add tests/deployment/test_local_k8s_assets.py deploy/k8s/local.yaml README.md
+git add .dockerignore Dockerfile.backend Dockerfile.web README.md \
+  deploy docs/deployment tests/deployment/test_local_k8s_assets.py
 git commit -m "feat: expose local web service with NodePort"
 ```
 
-Expected: one commit containing the tested NodePort contract, manifest, and documentation. Other pre-existing untracked deployment assets remain untouched.
+Expected: one commit containing the complete local deployment baseline together
+with the tested NodePort contract. Unrelated files remain untouched.
